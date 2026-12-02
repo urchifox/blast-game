@@ -1,5 +1,10 @@
 # Blast Game
 
+[![Tests & badges](https://github.com/urchifox/blast-game/actions/workflows/badges.yml/badge.svg?branch=main)](https://github.com/urchifox/blast-game/actions/workflows/badges.yml)
+![Tests](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/urchifox/29c1f8217c1de2eda0802d01644f1c7b/raw/tests.json)
+![Coverage lines](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/urchifox/29c1f8217c1de2eda0802d01644f1c7b/raw/lines.json)
+![Coverage branches](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/urchifox/29c1f8217c1de2eda0802d01644f1c7b/raw/branches.json)
+
 Blast Game is a browser puzzle game built with TypeScript, Phaser, and plain DOM/CSS.
 Players clear connected tiles, earn points, and use boosters to complete each level within a limited number of moves.
 
