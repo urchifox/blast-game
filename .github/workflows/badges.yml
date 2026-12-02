@@ -1,0 +1,64 @@
+name: Tests & badges
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Run tests with coverage
+        run: >
+          npx vitest run --coverage
+          --reporter=default --reporter=json
+          --outputFile.json=test-results.json
+
+      - name: Read stats
+        id: stats
+        run: |
+          echo "total=$(jq .numTotalTests test-results.json)" >> $GITHUB_OUTPUT
+          echo "passed=$(jq .numPassedTests test-results.json)" >> $GITHUB_OUTPUT
+          echo "lines=$(jq .total.lines.pct coverage/coverage-summary.json)" >> $GITHUB_OUTPUT
+          echo "branches=$(jq .total.branches.pct coverage/coverage-summary.json)" >> $GITHUB_OUTPUT
+
+      - name: Tests badge
+        uses: schneegans/dynamic-badges-action@v1.7.0
+        with:
+          auth: ${{ secrets.GIST_TOKEN }}
+          gistID: 29c1f8217c1de2eda0802d01644f1c7b
+          filename: tests.json
+          label: tests
+          message: ${{ steps.stats.outputs.passed }}/${{ steps.stats.outputs.total }} passed
+          color: brightgreen
+
+      - name: Lines badge
+        uses: schneegans/dynamic-badges-action@v1.7.0
+        with:
+          auth: ${{ secrets.GIST_TOKEN }}
+          gistID: 29c1f8217c1de2eda0802d01644f1c7b
+          filename: lines.json
+          label: coverage (lines)
+          message: ${{ steps.stats.outputs.lines }}%
+          valColorRange: ${{ steps.stats.outputs.lines }}
+          minColorRange: 50
+          maxColorRange: 100
+
+      - name: Branches badge
+        uses: schneegans/dynamic-badges-action@v1.7.0
+        with:
+          auth: ${{ secrets.GIST_TOKEN }}
+          gistID: 29c1f8217c1de2eda0802d01644f1c7b
+          filename: branches.json
+          label: coverage (branches)
+          message: ${{ steps.stats.outputs.branches }}%
+          valColorRange: ${{ steps.stats.outputs.branches }}
+          minColorRange: 50
+          maxColorRange: 100
