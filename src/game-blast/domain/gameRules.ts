@@ -15,6 +15,7 @@ export class GameRules {
 		8: ["dynamite"],
 	}
 
+	/** Max times per level the board may be reshuffled after a move leaves no valid moves. */
 	readonly MAX_SHUFFLE_ATTEMPTS = 3
 
 	readonly DEFAULT_COLUMNS = 9

@@ -142,7 +142,7 @@ describe("completion manager", () => {
 		expect(completionManager.isShuffleNeeded()).toBe(false)
 	})
 
-	it("loss after unsuccessful shuffle", () => {
+	it("loss if after last shuffle still has no move", () => {
 		const { completionManager } = createCompletionManager(tilesPropsWithNoMatch)
 
 		const statusBeforeShuffle = completionManager.checkGameCompletion()
@@ -166,5 +166,35 @@ describe("completion manager", () => {
 			GameCompletionStatus.IN_PROGRESS
 		)
 		expect(completionManager.isGameCompleted()).toBe(false)
+	})
+
+	it("loses on the last+1 no-move situation without shuffling again", () => {
+		const gameRules = new GameRules()
+		const { field, fieldQueries } = createFieldComponentsStubbed({
+			gridSize: GRID_SIZE,
+			tilesProps: new Set(tilesPropsWithMatch),
+		})
+		const completionManager = new CompletionManager({
+			gameRules,
+			fieldQueries,
+			progressCounter: new ProgressCounter({
+				scoreCounter: new Counter({ startValue: 0, endValue: 50 }),
+				movesCounter: new Counter({ startValue: 3, endValue: 0 }),
+				gameRules,
+			}),
+		})
+
+		for (let i = 0; i < gameRules.MAX_SHUFFLE_ATTEMPTS; i++) {
+			completionManager.updateShuffleAttempts()
+		}
+
+		field.clearTiles()
+		field.createInitialTiles(new Set(tilesPropsWithNoMatch))
+
+		expect(completionManager.isShuffleNeeded()).toBe(false)
+		expect(completionManager.checkGameCompletion()).toBe(
+			GameCompletionStatus.LOSS
+		)
+		expect(completionManager.isGameCompleted()).toBe(true)
 	})
 })
