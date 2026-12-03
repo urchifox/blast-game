@@ -2,6 +2,7 @@ import { View } from "./view"
 
 export const FAKE_VIEW_NAME = "fake-view"
 export const SLOW_FAKE_VIEW_NAME = "slow-fake-view"
+export const FAILING_FAKE_VIEW_NAME = "failing-fake-view"
 
 type FakeViewProps = {
 	appRoot: HTMLElement
@@ -40,6 +41,19 @@ export class SlowFakeView extends View {
 	}
 }
 
+export class FailingFakeView extends View {
+	override readonly needLoadingScreenOnMount = true
+
+	constructor(props: FakeViewProps) {
+		super({ name: FAILING_FAKE_VIEW_NAME, appRoot: props.appRoot })
+	}
+
+	override mount() {
+		void super.mount()
+		throw new Error("mount failed")
+	}
+}
+
 export function createMountGate(): MountGate {
 	let finishMounting: (() => void) | undefined
 	let markStarted: (() => void) | undefined
@@ -71,6 +85,7 @@ export function createMountGate(): MountGate {
 export function installFakeViewTemplates() {
 	installFakeViewTemplate(FAKE_VIEW_NAME)
 	installFakeViewTemplate(SLOW_FAKE_VIEW_NAME)
+	installFakeViewTemplate(FAILING_FAKE_VIEW_NAME)
 }
 
 function installFakeViewTemplate(name: string) {
