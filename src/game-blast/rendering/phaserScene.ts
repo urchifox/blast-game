@@ -17,7 +17,7 @@ import { GridSnapshot } from "../domain/grid"
 import { RendererParams } from "./phaserRenderer"
 
 export const SCENE_KEY = "blast"
-const tileTextureModules = import.meta.glob("../assets/img/*.png", {
+const tileTextureModules = import.meta.glob("../assets/img/tile-*.png", {
 	eager: true,
 	import: "default",
 }) as Record<string, string>

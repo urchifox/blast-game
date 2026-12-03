@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 
 import { queryElement, queryElements } from "../helpers/dom"
+import { ErrorUI } from "./errorUI"
 import {
 	createMountGate,
 	FAKE_VIEW_NAME,
 	FakeView,
+	FailingFakeView,
+	FAILING_FAKE_VIEW_NAME,
 	installFakeViewTemplates,
 	SLOW_FAKE_VIEW_NAME,
 	SlowFakeView,
@@ -18,12 +21,14 @@ function createSUT() {
 	const appRoot = document.createElement("div")
 	const loadingScreen = new LoadingScreen({ root: loadingScreenRoot })
 	loadingScreen.hide()
+	const errorUI = new ErrorUI({ root: appRoot })
 	const viewManager = new ViewManager({
 		appRoot,
 		loadingScreen,
+		errorUI,
 	})
 
-	return { viewManager, appRoot, loadingScreenRoot }
+	return { viewManager, appRoot, loadingScreenRoot, errorUI }
 }
 
 function isLoadingScreenHidden(loadingScreenRoot: HTMLElement) {
@@ -77,5 +82,18 @@ describe("ViewManager", () => {
 
 		expect(appRoot.contains(firstView)).toBe(false)
 		expect(queryElements(`#${FAKE_VIEW_NAME}-root`, appRoot)).toHaveLength(1)
+	})
+
+	it("shows ErrorUI and cleans up when mount fails", async () => {
+		const { viewManager, appRoot, loadingScreenRoot, errorUI } = createSUT()
+		const showSpy = vi.spyOn(errorUI, "show")
+
+		await viewManager.init({ viewClass: FakeView, viewProps: {} })
+		await viewManager.openView({ viewClass: FailingFakeView, viewProps: {} })
+
+		expect(showSpy).toHaveBeenCalledExactlyOnceWith(expect.any(Error))
+		expect(isLoadingScreenHidden(loadingScreenRoot)).toBe(true)
+		expect(appRoot.querySelector(`#${FAILING_FAKE_VIEW_NAME}-root`)).toBeNull()
+		expect(appRoot.querySelector(".app-error")).not.toBeNull()
 	})
 })

@@ -1,9 +1,11 @@
+import { ErrorUI } from "./errorUI"
 import { LoadingScreen } from "./loadingScreen"
 import { View, ViewConstructor } from "./view"
 
 type ViewManagerProps = {
 	appRoot: HTMLElement
 	loadingScreen: LoadingScreen
+	errorUI: ErrorUI
 }
 
 type OpenViewProps<V extends ViewConstructor<{ appRoot: HTMLElement }>> = {
@@ -15,10 +17,12 @@ export class ViewManager {
 	private currentView: View | null = null
 	private appRoot: HTMLElement
 	private loadingScreen: LoadingScreen
+	private readonly errorUI: ErrorUI
 
 	constructor(props: ViewManagerProps) {
 		this.appRoot = props.appRoot
 		this.loadingScreen = props.loadingScreen
+		this.errorUI = props.errorUI
 	}
 
 	async init<V extends ViewConstructor<{ appRoot: HTMLElement }>>(
@@ -40,8 +44,20 @@ export class ViewManager {
 		if (newView.needLoadingScreenOnMount) {
 			this.loadingScreen.show()
 		}
-		await newView.mount()
-		newView.isMounted = true
-		this.loadingScreen.hide()
+
+		try {
+			await newView.mount()
+			newView.isMounted = true
+		} catch (error) {
+			this.currentView = null
+			try {
+				await newView.unmount()
+			} catch {
+				// Keep the original mount error.
+			}
+			this.errorUI.show(error)
+		} finally {
+			this.loadingScreen.hide()
+		}
 	}
 }

@@ -38,5 +38,5 @@ canvas {
 	src:
 		local("PlaypenSans"),
 		url("./../fonts/PlaypenSans-ExtraBold.woff2") format("woff2"),
-		url("./../fonts/PlaypenSans-ExtraBold.woff2") format("woff");
+		url("./../fonts/PlaypenSans-ExtraBold.woff") format("woff");
 }
