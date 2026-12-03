@@ -42,6 +42,7 @@ export class Game {
 		goalScore: 0,
 		movesLimit: 0,
 	}
+	private levelEpoch = 0
 
 	constructor(props: GameProps) {
 		this.fieldQueries = props.fieldQueries
@@ -66,10 +67,15 @@ export class Game {
 	}
 
 	private async clearLevel() {
+		this.levelEpoch++
 		await this.presenter.clear()
 		this.progressManager.clear()
 		this.boosterManager.clear()
 		this.completionManager.clear()
+	}
+
+	private isCurrentLevel(epoch: number) {
+		return epoch === this.levelEpoch
 	}
 
 	onResize() {
@@ -112,6 +118,7 @@ export class Game {
 			return
 		}
 
+		const levelEpoch = this.levelEpoch
 		const boosterHandlerResult = this.boosterManager.maybeUseBooster(tile)
 		const actResult = boosterHandlerResult.isUsed
 			? boosterHandlerResult.actResult
@@ -119,14 +126,17 @@ export class Game {
 		if (actResult === null) {
 			return
 		}
-		await this.processRemovingTiles(actResult.removedTiles)
+		await this.processRemovingTiles(actResult.removedTiles, levelEpoch)
 	}
 
 	onBoosterButtonClick(boosterName: BoosterName) {
 		this.boosterManager.onBoosterButtonClick(boosterName)
 	}
 
-	private async processRemovingTiles(initialRemovedTiles: Set<Tile>) {
+	private async processRemovingTiles(
+		initialRemovedTiles: Set<Tile>,
+		levelEpoch: number
+	) {
 		const removedTiles = new Set(initialRemovedTiles)
 		const triggeredTiles = new Set<Tile>()
 
@@ -136,6 +146,9 @@ export class Game {
 			}
 			triggeredTiles.add(tile)
 			await this.presenter.waitForTileAnimations(tile)
+			if (!this.isCurrentLevel(levelEpoch)) {
+				return
+			}
 
 			const actResult = this.tilesManager.onRemove(tile)
 			if (actResult === null) {
@@ -155,24 +168,49 @@ export class Game {
 		}
 
 		await Promise.all([...initialRemovedTiles].map(triggerTile))
+		if (!this.isCurrentLevel(levelEpoch)) {
+			return
+		}
 
 		this.progressManager.processMove(removedTiles.size)
 
 		await this.presenter.processRemovedTiles(removedTiles)
-		await this.maybeShuffle()
+		if (!this.isCurrentLevel(levelEpoch)) {
+			return
+		}
+
+		await this.maybeShuffle(levelEpoch)
+		if (!this.isCurrentLevel(levelEpoch)) {
+			return
+		}
 		this.processGameCompletion()
 	}
 
-	async maybeShuffle() {
+	async maybeShuffle(levelEpoch = this.levelEpoch) {
+		if (!this.isCurrentLevel(levelEpoch)) {
+			return
+		}
+
 		const isShuffleNeeded = this.completionManager.isShuffleNeeded()
 		if (!isShuffleNeeded) {
 			return
 		}
-		// Prevent infinite loop
-		let attempts = 0
-		while (attempts < 100 && this.completionManager.isShuffleNeeded()) {
+
+		// Reshuffle until a move exists. Cap prevents an infinite animation loop
+		// when randomness never restores a match. Situation budget (max 3 per
+		// level) is tracked separately in CompletionManager.
+		const maxReshufflesPerSituation = 100
+		let reshuffles = 0
+		while (
+			reshuffles < maxReshufflesPerSituation &&
+			this.isCurrentLevel(levelEpoch) &&
+			this.completionManager.isShuffleNeeded()
+		) {
 			await this.presenter.shuffleField()
-			attempts++
+			reshuffles++
+		}
+		if (!this.isCurrentLevel(levelEpoch)) {
+			return
 		}
 		this.completionManager.updateShuffleAttempts()
 	}

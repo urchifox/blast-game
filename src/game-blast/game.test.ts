@@ -21,6 +21,8 @@ import {
 	createBoosterManagerStubbed,
 	createProgressUIStub,
 	createModalUIStub,
+	createDeferred,
+	flushPromises,
 } from "./flow/testHelpers"
 import { tilesManagerFactory } from "./flow/tilesManagerFactory"
 import { Game } from "./game"
@@ -286,6 +288,54 @@ describe("Game", () => {
 		})
 		expect(updateMovesSpy).toHaveBeenLastCalledWith({
 			movesLeft: 10,
+		})
+	})
+
+	it("ignores a move that finishes after the level was replaced", async () => {
+		vi.useFakeTimers()
+		const levelGenerator = (() => {
+			let callsCount = 0
+			return {
+				generateLevelData: () => {
+					callsCount++
+					return {
+						tilesProps: new Set(tilesProps),
+						columns: 7,
+						rows: 7,
+						goalScore: 100 * callsCount,
+						movesLimit: 10 * callsCount,
+					}
+				},
+			} satisfies LevelGeneratorContract
+		})()
+		const { game, progressUI, presenter, fieldQueries } = createSUT({
+			levelGenerator,
+		})
+		const updateScoreSpy = vi.spyOn(progressUI, "updateScoreCounter")
+		const updateMovesSpy = vi.spyOn(progressUI, "updateMovesCounter")
+		const presenterInitSpy = vi.spyOn(presenter, "init")
+		const pendingAnimation = createDeferred()
+		vi.spyOn(presenter, "waitForTileAnimations").mockReturnValue(
+			pendingAnimation.promise
+		)
+
+		await game.init()
+		const onTileClickCallback = presenterInitSpy.mock.calls[0][0]
+		const tile = getTileByPosition(fieldQueries, { row: 1, column: 0 })
+		const clickTilePromise = onTileClickCallback(tile.getId())
+		await flushPromises()
+
+		await game.startNewLevel()
+		pendingAnimation.resolve()
+		await vi.runAllTimersAsync()
+		await clickTilePromise
+
+		expect(updateScoreSpy).toHaveBeenLastCalledWith({
+			score: 0,
+			goalScore: 200,
+		})
+		expect(updateMovesSpy).toHaveBeenLastCalledWith({
+			movesLeft: 20,
 		})
 	})
 
